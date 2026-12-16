@@ -82,15 +82,30 @@
 
   /* ---------- Table ---------- */
   .table-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow-x: auto; }
-  table { width: 100%; min-width: 1560px; border-collapse: collapse; font-size: 13px; }
+  table { width: 100%; min-width: 1280px; border-collapse: collapse; font-size: 12px; }
   thead th {
     position: sticky; top: 0; background: #fafbfc; z-index: 2;
-    text-align: right; padding: 10px 12px; font-weight: 600; color: var(--text-2);
+    text-align: right; padding: 10px 6px; font-weight: 600; color: var(--text-2);
     border-bottom: 1px solid var(--border); white-space: nowrap; cursor: pointer; user-select: none;
   }
   thead th:first-child, thead th:nth-child(2), thead th:nth-child(3), thead th:nth-child(12), thead th:nth-child(13), thead th:nth-child(14) { text-align: left; }
   thead th .arr { font-size: 10px; color: var(--text-3); margin-left: 2px; }
-  tbody td { padding: 9px 12px; border-bottom: 1px solid #f0f1f4; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tbody td { padding: 9px 6px; border-bottom: 1px solid #f0f1f4; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  thead th:nth-child(1), tbody td:nth-child(1) { width: 34px; }
+  thead th:nth-child(2), tbody td:nth-child(2) { width: 150px; }
+  thead th:nth-child(3), tbody td:nth-child(3) { width: 70px; }
+  thead th:nth-child(4), tbody td:nth-child(4),
+  thead th:nth-child(5), tbody td:nth-child(5) { width: 76px; }
+  thead th:nth-child(6), tbody td:nth-child(6) { width: 116px; }
+  thead th:nth-child(7), tbody td:nth-child(7) { width: 94px; }
+  thead th:nth-child(8), tbody td:nth-child(8) { width: 118px; }
+  thead th:nth-child(9), tbody td:nth-child(9) { width: 94px; }
+  thead th:nth-child(10), tbody td:nth-child(10) { width: 118px; }
+  thead th:nth-child(11), tbody td:nth-child(11) { width: 84px; }
+  thead th:nth-child(12), tbody td:nth-child(12) { width: 82px; }
+  thead th:nth-child(13), tbody td:nth-child(13) { width: 84px; }
+  thead th:nth-child(14), tbody td:nth-child(14) { width: 86px; }
+  thead th:nth-child(15), tbody td:nth-child(15) { width: 72px; }
   tbody td:first-child, tbody td:nth-child(2), tbody td:nth-child(3), tbody td:nth-child(12), tbody td:nth-child(13), tbody td:nth-child(14) { text-align: left; }
   tbody tr:hover { background: #f7f9fc; }
   tr.newlow { background: var(--newlow-bg); }
@@ -110,8 +125,8 @@
   .badge.st { background: #f2f4f7; color: #475467; }
   .badge.nt { background: #fff7e6; color: #b45309; }
 
-  .bar-wrap { display: inline-flex; align-items: center; gap: 6px; min-width: 110px; }
-  .bar { width: 64px; height: 7px; background: #eef0f3; border-radius: 4px; overflow: hidden; position: relative; }
+  .bar-wrap { display: inline-flex; align-items: center; gap: 4px; min-width: 84px; }
+  .bar { width: 44px; height: 7px; background: #eef0f3; border-radius: 4px; overflow: hidden; position: relative; }
   .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
   .bar.low i { background: var(--up); }
   .bar.mid i { background: #f79009; }
