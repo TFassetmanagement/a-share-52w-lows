@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A股 52周 / 3年新低监测看板</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --border: #e4e7ec;
+    --text: #1f2329;
+    --text-2: #646a73;
+    --text-3: #8f959e;
+    --primary: #1f6feb;
+    --up: #d92d20;        /* 涨 红 */
+    --down: #12b76a;      /* 跌 绿 */
+    --newlow-bg: #fff1f0;
+    --newlow-border: #ff4d4f;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5;
+    padding: 24px 20px 60px;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+
+  /* ---------- Header ---------- */
+  .header {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
+  }
+  .header h1 { font-size: 22px; font-weight: 700; letter-spacing: .2px; }
+  .header h1 .dot { color: var(--up); }
+  .header .sub { color: var(--text-2); font-size: 13px; margin-top: 4px; }
+  .header .sub b { color: var(--text); font-weight: 600; }
+  .meta-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 999px;
+    padding: 6px 12px; font-size: 12px; color: var(--text-2); box-shadow: var(--shadow);
+  }
+  .meta-chip .live { width: 7px; height: 7px; border-radius: 50%; background: var(--up); display: inline-block; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% {opacity:1} 50% {opacity:.35} }
+
+  /* ---------- Stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px; box-shadow: var(--shadow);
+  }
+  .stat .label { font-size: 12px; color: var(--text-2); }
+  .stat .num { font-size: 26px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat .num.danger { color: var(--up); }
+  .stat .num.orange { color: #f79009; }
+  .stat .num.blue { color: var(--primary); }
+  .stat .hint { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+
+  /* ---------- Controls ---------- */
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 12px; box-shadow: var(--shadow);
+  }
+  .controls input[type=text] {
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 13px;
+    outline: none; width: 180px; background: #fff;
+  }
+  .controls input[type=text]:focus { border-color: var(--primary); }
+  .controls select {
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 13px;
+    background: #fff; color: var(--text); outline: none; cursor: pointer;
+  }
+  .controls label.switch {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); cursor: pointer; user-select: none;
+  }
+  .controls label.switch input { accent-color: var(--primary); width: 15px; height: 15px; }
+  .controls .spacer { flex: 1; }
+  .result-count { font-size: 12px; color: var(--text-2); }
+
+  /* ---------- Table ---------- */
+  .table-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    position: sticky; top: 0; background: #fafbfc; z-index: 2;
+    text-align: right; padding: 10px 12px; font-weight: 600; color: var(--text-2);
+    border-bottom: 1px solid var(--border); white-space: nowrap; cursor: pointer; user-select: none;
+  }
+  thead th:first-child, thead th:nth-child(2), thead th:nth-child(3), thead th:nth-child(13) { text-align: left; }
+  thead th .arr { font-size: 10px; color: var(--text-3); margin-left: 2px; }
+  tbody td { padding: 9px 12px; border-bottom: 1px solid #f0f1f4; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tbody td:first-child, tbody td:nth-child(2), tbody td:nth-child(3), tbody td:nth-child(13) { text-align: left; }
+  tbody tr:hover { background: #f7f9fc; }
+  tr.newlow { background: var(--newlow-bg); }
+  tr.newlow:hover { background: #ffe9e8; }
+  tr.newlow td:first-child { box-shadow: inset 3px 0 0 var(--newlow-border); }
+
+  .code { color: var(--text-2); font-size: 12px; }
+  .name { font-weight: 600; }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .flat { color: var(--text-3); }
+  .badge {
+    display: inline-block; font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 5px;
+    margin-left: 6px; vertical-align: 1px; font-weight: 600;
+  }
+  .badge.newlow { background: var(--up); color: #fff; }
+  .badge.st { background: #f2f4f7; color: #475467; }
+  .badge.nt { background: #fff7e6; color: #b45309; }
+
+  .bar-wrap { display: inline-flex; align-items: center; gap: 6px; min-width: 110px; }
+  .bar { width: 64px; height: 7px; background: #eef0f3; border-radius: 4px; overflow: hidden; position: relative; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+  .bar.low i { background: var(--up); }
+  .bar.mid i { background: #f79009; }
+  .bar.high i { background: var(--down); }
+
+  .empty { padding: 48px 0; text-align: center; color: var(--text-3); }
+  .truncate-note { padding: 8px 12px; font-size: 12px; color: var(--text-3); background: #fafbfc; border-top: 1px solid #f0f1f4; }
+
+  /* ---------- Footer / note ---------- */
+  .note {
+    margin-top: 16px; background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 16px; font-size: 12px; color: var(--text-2); box-shadow: var(--shadow);
+  }
+  .note summary { cursor: pointer; font-weight: 600; color: var(--text); outline: none; }
+  .note ul { margin: 8px 0 0 18px; display: grid; gap: 3px; }
+  .note .warn { color: #b45309; }
+
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .bar-wrap { min-width: 80px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div>
+      <h1><span class="dot">●</span> A股 52周 / 3年新低监测</h1>
+      <div class="sub">数据截至 <b id="trade-date">--</b> · 更新于 <b id="updated-at">--</b> · 覆盖 <b id="coverage">--</b></div>
+    </div>
+    <div class="meta-chip"><span class="live"></span><span id="live-label">盘中数据(实时)</span></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="label">今日创52周新低</div><div class="num danger" id="s-newlow">--</div><div class="hint">现价触及/跌破一年最低</div></div>
+    <div class="stat"><div class="label">距52周低点 ≤ 5%</div><div class="num orange" id="s-near5">--</div><div class="hint">逼近年内低位</div></div>
+    <div class="stat"><div class="label">距52周低点 ≤ 10%</div><div class="num" id="s-near10">--</div><div class="hint">处于年内低位区</div></div>
+    <div class="stat"><div class="label">监测股票总数</div><div class="num blue" id="s-total">--</div><div class="hint">沪深A股(不含北交所)</div></div>
+  </div>
+
+  <div class="controls">
+    <input type="text" id="q" placeholder="搜索代码 / 名称...">
+    <select id="industry"><option value="">全部行业</option></select>
+    <select id="cap">
+      <option value="">全部市值</option>
+      <option value="0,50">&lt; 50亿</option>
+      <option value="50,200">50 - 200亿</option>
+      <option value="200,500">200 - 500亿</option>
+      <option value="500,1000">500 - 1000亿</option>
+      <option value="1000,9999999">≥ 1000亿</option>
+    </select>
+    <select id="thresh">
+      <option value="10">距低点 ≤ 10%</option>
+      <option value="5">距低点 ≤ 5%</option>
+      <option value="3">距低点 ≤ 3%</option>
+      <option value="20">距低点 ≤ 20%</option>
+      <option value="99999">全部</option>
+    </select>
+    <label class="switch"><input type="checkbox" id="only-newlow">仅看今日新低</label>
+    <label class="switch"><input type="checkbox" id="hide-st" checked>排除 ST / 退市</label>
+    <div class="spacer"></div>
+    <span class="result-count" id="result-count"></span>
+  </div>
+
+  <div class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th data-k="idx">#</th>
+          <th data-k="name">名称 <span class="arr"></span></th>
+          <th>代码</th>
+          <th data-k="price">现价 <span class="arr"></span></th>
+          <th data-k="chg_pct">今日涨跌 <span class="arr"></span></th>
+          <th data-k="low52">52周最低 <span class="arr"></span></th>
+          <th data-k="pct_from_low" data-dir="asc">距低点% <span class="arr">↓</span></th>
+          <th data-k="range_pos">52周区间位置 <span class="arr"></span></th>
+          <th data-k="low3y">3年最低 <span class="arr"></span></th>
+          <th data-k="range_pos3y">3年区间位置 <span class="arr"></span></th>
+          <th data-k="mktcap">总市值 <span class="arr"></span></th>
+          <th>行业</th>
+          <th data-k="pe">PE <span class="arr"></span></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="empty" style="display:none;">没有符合条件的股票</div>
+    <div class="truncate-note" id="truncate" style="display:none;"></div>
+  </div>
+
+  <details class="note">
+    <summary>数据说明与免责声明</summary>
+    <ul>
+      <li><b>覆盖范围</b>：沪深A股全市场（深主板 / 创业板 / 沪主板 / 科创板），不含北交所；52周 = 最近 <span id="note-days">250</span> 个交易日，3年 = 最近 <span id="note-days-3y">760</span> 个交易日（约3年）。</li>
+      <li><b>价格口径</b>：K线采用前复权价；「现价 / 涨跌幅」为盘中实时（腾讯行情），「52周 / 3年最高·最低」基于前复权历史K线。</li>
+      <li><b>今日新低</b>：现价 ≤ 52周最低价（含盘中触及）；「3年新低」徽标为现价 ≤ 3年最低价——创3年新低必然同时是52周新低，但若3年前更低，则创52周新低者未必是3年新低（如期中的 ST国晟）。停牌股票（无当日K线）不参与创新低判定，涨跌幅显示 “—”。</li>
+      <li><b>市值 / 行业 / PE</b>：来自东方财富快照，盘中为延迟数据，收盘后更新为当日值。</li>
+      <li><b>数据延迟</b>：接口数据仅供参考，可能与官方行情存在差异。</li>
+      <li class="warn"><b>免责声明</b>：本看板仅用于市场监测与研究，不构成任何投资建议。市场有风险，决策需谨慎。</li>
+    </ul>
+  </details>
+</div>
+
+<script id="__DATA__" type="application/json">__DATA_PLACEHOLDER__</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("__DATA__").textContent);
+  var stocks = DATA.stocks || [];
+  var meta = DATA.meta || {};
+  var stats = DATA.stats || {};
+
+  // ---- 填充头部 / 统计 ----
+  document.getElementById("trade-date").textContent = meta.trade_date || "--";
+  document.getElementById("updated-at").textContent = meta.updated_at || "--";
+  document.getElementById("coverage").textContent = meta.coverage || "--";
+  document.getElementById("note-days").textContent = meta.week52_days || 250;
+  document.getElementById("note-days-3y").textContent = meta.kline_days || 760;
+  var today = new Date().toISOString().slice(0, 10);
+  document.getElementById("live-label").textContent =
+    meta.trade_date === today ? "盘中数据（实时）" : "最新交易日数据";
+  document.getElementById("s-newlow").textContent = stats.new_lows || 0;
+  document.getElementById("s-near5").textContent = stats.near5 || 0;
+  document.getElementById("s-near10").textContent = stats.near10 || 0;
+  document.getElementById("s-total").textContent = stats.total || 0;
+
+  // ---- 行业下拉 ----
+  var inds = {};
+  stocks.forEach(function (s) { if (s.industry) inds[s.industry] = 1; });
+  Object.keys(inds).sort().forEach(function (ind) {
+    var o = document.createElement("option");
+    o.value = ind; o.textContent = ind;
+    document.getElementById("industry").appendChild(o);
+  });
+
+  // ---- 状态 ----
+  var state = { q: "", industry: "", cap: "", thresh: 10, onlyNewLow: false, hideST: true, sortK: "pct_from_low", sortDir: 1 };
+  function fmtPrice(v) { return v == null ? "--" : Number(v).toFixed(2); }
+  function fmtPct(v) { return v == null ? "--" : (v > 0 ? "+" : "") + Number(v).toFixed(2) + "%"; }
+  function fmtCap(v) {
+    if (v == null) return "--";
+    var yi = v / 1e8;
+    if (yi >= 10000) return (yi / 10000).toFixed(2) + " 万亿";
+    if (yi >= 100) return yi.toFixed(0) + " 亿";
+    return yi.toFixed(1) + " 亿";
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function chgClass(v) { return v == null ? "flat" : (v > 0 ? "up" : (v < 0 ? "down" : "flat")); }
+  function chgSign(v) { return v == null ? "—" : (v > 0 ? "▲" : (v < 0 ? "▼" : "—")); }
+  function posBarClass(pos) {
+    if (pos == null) return "";
+    if (pos <= 0.05) return "low";
+    if (pos <= 0.3) return "mid";
+    return "high";
+  }
+  function posPct(pos) {
+    return pos == null ? "--" : Math.max(0, Math.min(1, pos) * 100).toFixed(0) + "%";
+  }
+
+  // ---- 过滤 + 排序 + 渲染 ----
+  function filtered() {
+    var list = stocks.filter(function (s) {
+      if (state.hideST && (s.is_st || s.is_delist)) return false;
+      if (state.onlyNewLow && !s.new_low_today) return false;
+      if (state.q) {
+        var q = state.q.trim().toLowerCase();
+        if (s.code.indexOf(q) < 0 && s.name.toLowerCase().indexOf(q) < 0) return false;
+      }
+      if (state.industry && s.industry !== state.industry) return false;
+      if (state.cap) {
+        var parts = state.cap.split(",");
+        var lo = +parts[0] * 1e8, hi = +parts[1] * 1e8;
+        var cap = s.mktcap;
+        if (cap == null || cap < lo || cap > hi) return false;
+      }
+      if (s.pct_from_low == null || s.pct_from_low > state.thresh) return false;
+      return true;
+    });
+    var k = state.sortK, dir = state.sortDir;
+    list.sort(function (a, b) {
+      if (k === "name") return dir * a.name.localeCompare(b.name, "zh");
+      if (k === "idx") return 0;
+      var av = a[k], bv = b[k];
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      return dir * (av - bv);
+    });
+    return list;
+  }
+
+  var TRUNC = 500;
+  function render() {
+    var list = filtered();
+    var tb = document.getElementById("tbody");
+    var html = "";
+    var show = list.slice(0, TRUNC);
+    show.forEach(function (s, i) {
+      var newlow = s.new_low_today;
+      var badges = "";
+      if (newlow) badges += '<span class="badge newlow">新低</span>';
+      if (s.is_delist) badges += '<span class="badge st">退市</span>';
+      if (s.is_st) badges += '<span class="badge st">ST</span>';
+      if (!s.trading) badges += '<span class="badge nt">停牌</span>';
+      var pos = s.range_pos;
+      var pos3 = s.range_pos3y;
+      var low3badge = s.new_low_3y_today ? '<span class="badge newlow">3年新低</span>' : "";
+      html +=
+        '<tr class="' + (newlow ? "newlow" : "") + '">' +
+        "<td>" + (i + 1) + "</td>" +
+        '<td><span class="name">' + esc(s.name) + "</span>" + badges + "</td>" +
+        '<td class="code">' + esc(s.code) + "</td>" +
+        "<td>" + fmtPrice(s.price) + "</td>" +
+        '<td class="' + chgClass(s.chg_pct) + '">' + chgSign(s.chg_pct) + " " + fmtPct(s.chg_pct) + "</td>" +
+        "<td>" + fmtPrice(s.low52) + "</td>" +
+        '<td class="' + (newlow ? "up" : s.pct_from_low <= 3 ? "up" : s.pct_from_low <= 5 ? "flat" : "") + '">' + fmtPct(s.pct_from_low) + "</td>" +
+        '<td><span class="bar-wrap"><span class="bar ' + posBarClass(pos) + '"><i style="width:' + posPct(pos) + '"></i></span>' + posPct(pos) + "</span></td>" +
+        "<td>" + fmtPrice(s.low3y) + low3badge + "</td>" +
+        '<td><span class="bar-wrap"><span class="bar ' + posBarClass(pos3) + '"><i style="width:' + posPct(pos3) + '"></i></span>' + posPct(pos3) + "</span></td>" +
+        "<td>" + fmtCap(s.mktcap) + "</td>" +
+        "<td>" + esc(s.industry || "--") + "</td>" +
+        "<td>" + (s.pe == null || s.pe <= 0 ? "--" : Number(s.pe).toFixed(1)) + "</td>" +
+        "</tr>";
+    });
+    tb.innerHTML = html;
+    document.getElementById("empty").style.display = list.length ? "none" : "block";
+    var tn = document.getElementById("truncate");
+    if (list.length > TRUNC) {
+      tn.style.display = "block";
+      tn.textContent = "共 " + list.length + " 只符合条件,仅显示前 " + TRUNC + " 只,请调整筛选条件缩小范围。";
+    } else {
+      tn.style.display = "none";
+    }
+    document.getElementById("result-count").textContent = "显示 " + Math.min(list.length, TRUNC) + " / " + list.length + " 只";
+  }
+
+  // ---- 事件绑定 ----
+  document.getElementById("q").addEventListener("input", function (e) { state.q = e.target.value; render(); });
+  document.getElementById("industry").addEventListener("change", function (e) { state.industry = e.target.value; render(); });
+  document.getElementById("cap").addEventListener("change", function (e) { state.cap = e.target.value; render(); });
+  document.getElementById("thresh").addEventListener("change", function (e) { state.thresh = +e.target.value; render(); });
+  document.getElementById("only-newlow").addEventListener("change", function (e) { state.onlyNewLow = e.target.checked; render(); });
+  document.getElementById("hide-st").addEventListener("change", function (e) { state.hideST = e.target.checked; render(); });
+
+  var sortable = { name: 1, price: 1, chg_pct: 1, low52: 1, pct_from_low: 1, range_pos: 1, low3y: 1, range_pos3y: 1, mktcap: 1, pe: 1 };
+  document.querySelectorAll("thead th[data-k]").forEach(function (th) {
+    th.addEventListener("click", function () {
+      var k = th.getAttribute("data-k");
+      if (k === "idx") return;
+      if (state.sortK === k) state.sortDir = -state.sortDir;
+      else { state.sortK = k; state.sortDir = (th.getAttribute("data-dir") === "asc") ? 1 : -1; }
+      document.querySelectorAll("thead th .arr").forEach(function (s) { s.textContent = ""; });
+      th.querySelector(".arr").textContent = state.sortDir === 1 ? "↓" : "↑";
+      render();
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
