@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -29,7 +29,7 @@ jobs:
           python-version: "3.13"
 
       - name: Fetch market data and build dashboard
-        run: python3 fetch_data.py
+        run: python3 -u fetch_data.py
 
       - name: Validate generated dashboard
         run: |
@@ -44,13 +44,18 @@ jobs:
           print(f"Validated {len(data['stocks'])} stocks, trade_date={data['meta']['trade_date']}")
           PY
 
+      - name: Prepare site directory
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
       - name: Upload dashboard
         uses: actions/upload-pages-artifact@v3
         with:
-          path: index.html
+          path: _site
 
   deploy:
     environment:
