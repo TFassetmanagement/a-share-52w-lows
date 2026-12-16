@@ -88,10 +88,10 @@
     text-align: right; padding: 10px 12px; font-weight: 600; color: var(--text-2);
     border-bottom: 1px solid var(--border); white-space: nowrap; cursor: pointer; user-select: none;
   }
-  thead th:first-child, thead th:nth-child(2), thead th:nth-child(3), thead th:nth-child(13) { text-align: left; }
+  thead th:first-child, thead th:nth-child(2), thead th:nth-child(3), thead th:nth-child(12), thead th:nth-child(13), thead th:nth-child(14) { text-align: left; }
   thead th .arr { font-size: 10px; color: var(--text-3); margin-left: 2px; }
   tbody td { padding: 9px 12px; border-bottom: 1px solid #f0f1f4; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  tbody td:first-child, tbody td:nth-child(2), tbody td:nth-child(3), tbody td:nth-child(13) { text-align: left; }
+  tbody td:first-child, tbody td:nth-child(2), tbody td:nth-child(3), tbody td:nth-child(12), tbody td:nth-child(13), tbody td:nth-child(14) { text-align: left; }
   tbody tr:hover { background: #f7f9fc; }
   tr.newlow { background: var(--newlow-bg); }
   tr.newlow:hover { background: #ffe9e8; }
@@ -155,7 +155,8 @@
 
   <div class="controls">
     <input type="text" id="q" placeholder="搜索代码 / 名称...">
-    <select id="industry"><option value="">全部行业</option></select>
+    <select id="industry"><option value="">全部二级行业</option></select>
+    <select id="sw-l1"><option value="">全部申万一级</option></select>
     <select id="cap">
       <option value="">全部市值</option>
       <option value="0,50">&lt; 50亿</option>
@@ -192,7 +193,8 @@
           <th data-k="low3y">3年最低 <span class="arr"></span></th>
           <th data-k="range_pos3y">3年区间位置 <span class="arr"></span></th>
           <th data-k="mktcap">总市值 <span class="arr"></span></th>
-          <th>行业</th>
+          <th>申万一级</th>
+          <th>二级行业</th>
           <th data-k="pe">PE <span class="arr"></span></th>
         </tr>
       </thead>
@@ -208,7 +210,7 @@
       <li><b>覆盖范围</b>：沪深A股全市场（深主板 / 创业板 / 沪主板 / 科创板），不含北交所；52周 = 最近 <span id="note-days">250</span> 个交易日，3年 = 最近 <span id="note-days-3y">760</span> 个交易日（约3年）。</li>
       <li><b>价格口径</b>：K线采用前复权价；「现价 / 涨跌幅」为盘中实时（腾讯行情），「52周 / 3年最高·最低」基于前复权历史K线。</li>
       <li><b>今日新低</b>：现价 ≤ 52周最低价（含盘中触及）；「3年新低」徽标为现价 ≤ 3年最低价——创3年新低必然同时是52周新低，但若3年前更低，则创52周新低者未必是3年新低（如期中的 ST国晟）。停牌股票（无当日K线）不参与创新低判定，涨跌幅显示 “—”。</li>
-      <li><b>市值 / 行业 / PE</b>：来自东方财富快照，盘中为延迟数据，收盘后更新为当日值。</li>
+      <li><b>市值 / 行业 / PE</b>：来自东方财富快照，盘中为延迟数据，收盘后更新为当日值。原「行业」字段为东方财富二级行业；「申万一级」按申万2021版31个一级行业映射，分类文件截至 <span id="note-sw-date">--</span>。</li>
       <li><b>数据延迟</b>：接口数据仅供参考，可能与官方行情存在差异。</li>
       <li class="warn"><b>免责声明</b>：本看板仅用于市场监测与研究，不构成任何投资建议。市场有风险，决策需谨慎。</li>
     </ul>
@@ -230,6 +232,7 @@
   document.getElementById("coverage").textContent = meta.coverage || "--";
   document.getElementById("note-days").textContent = meta.week52_days || 250;
   document.getElementById("note-days-3y").textContent = meta.kline_days || 760;
+  document.getElementById("note-sw-date").textContent = meta.sw_l1_map_date || "--";
   var today = new Date().toISOString().slice(0, 10);
   document.getElementById("live-label").textContent =
     meta.trade_date === today ? "盘中数据（实时）" : "最新交易日数据";
@@ -240,15 +243,24 @@
 
   // ---- 行业下拉 ----
   var inds = {};
-  stocks.forEach(function (s) { if (s.industry) inds[s.industry] = 1; });
+  var swL1s = {};
+  stocks.forEach(function (s) {
+    if (s.industry) inds[s.industry] = 1;
+    if (s.sw_l1) swL1s[s.sw_l1] = 1;
+  });
   Object.keys(inds).sort().forEach(function (ind) {
     var o = document.createElement("option");
     o.value = ind; o.textContent = ind;
     document.getElementById("industry").appendChild(o);
   });
+  Object.keys(swL1s).sort().forEach(function (ind) {
+    var o = document.createElement("option");
+    o.value = ind; o.textContent = ind;
+    document.getElementById("sw-l1").appendChild(o);
+  });
 
   // ---- 状态 ----
-  var state = { q: "", industry: "", cap: "", thresh: 10, onlyNewLow: false, hideST: true, sortK: "pct_from_low", sortDir: 1 };
+  var state = { q: "", industry: "", swL1: "", cap: "", thresh: 10, onlyNewLow: false, hideST: true, sortK: "pct_from_low", sortDir: 1 };
   function fmtPrice(v) { return v == null ? "--" : Number(v).toFixed(2); }
   function fmtPct(v) { return v == null ? "--" : (v > 0 ? "+" : "") + Number(v).toFixed(2) + "%"; }
   function fmtCap(v) {
@@ -285,6 +297,7 @@
         if (s.code.indexOf(q) < 0 && s.name.toLowerCase().indexOf(q) < 0) return false;
       }
       if (state.industry && s.industry !== state.industry) return false;
+      if (state.swL1 && s.sw_l1 !== state.swL1) return false;
       if (state.cap) {
         var parts = state.cap.split(",");
         var lo = +parts[0] * 1e8, hi = +parts[1] * 1e8;
@@ -307,13 +320,11 @@
     return list;
   }
 
-  var TRUNC = 500;
   function render() {
     var list = filtered();
     var tb = document.getElementById("tbody");
     var html = "";
-    var show = list.slice(0, TRUNC);
-    show.forEach(function (s, i) {
+    list.forEach(function (s, i) {
       var newlow = s.new_low_today;
       var badges = "";
       if (newlow) badges += '<span class="badge newlow">新低</span>';
@@ -336,25 +347,20 @@
         "<td>" + fmtPrice(s.low3y) + low3badge + "</td>" +
         '<td><span class="bar-wrap"><span class="bar ' + posBarClass(pos3) + '"><i style="width:' + posPct(pos3) + '"></i></span>' + posPct(pos3) + "</span></td>" +
         "<td>" + fmtCap(s.mktcap) + "</td>" +
+        "<td>" + esc(s.sw_l1 || "未分类") + "</td>" +
         "<td>" + esc(s.industry || "--") + "</td>" +
         "<td>" + (s.pe == null || s.pe <= 0 ? "--" : Number(s.pe).toFixed(1)) + "</td>" +
         "</tr>";
     });
     tb.innerHTML = html;
     document.getElementById("empty").style.display = list.length ? "none" : "block";
-    var tn = document.getElementById("truncate");
-    if (list.length > TRUNC) {
-      tn.style.display = "block";
-      tn.textContent = "共 " + list.length + " 只符合条件,仅显示前 " + TRUNC + " 只,请调整筛选条件缩小范围。";
-    } else {
-      tn.style.display = "none";
-    }
-    document.getElementById("result-count").textContent = "显示 " + Math.min(list.length, TRUNC) + " / " + list.length + " 只";
+    document.getElementById("result-count").textContent = "显示 " + list.length + " 只";
   }
 
   // ---- 事件绑定 ----
   document.getElementById("q").addEventListener("input", function (e) { state.q = e.target.value; render(); });
   document.getElementById("industry").addEventListener("change", function (e) { state.industry = e.target.value; render(); });
+  document.getElementById("sw-l1").addEventListener("change", function (e) { state.swL1 = e.target.value; render(); });
   document.getElementById("cap").addEventListener("change", function (e) { state.cap = e.target.value; render(); });
   document.getElementById("thresh").addEventListener("change", function (e) { state.thresh = +e.target.value; render(); });
   document.getElementById("only-newlow").addEventListener("change", function (e) { state.onlyNewLow = e.target.checked; render(); });
