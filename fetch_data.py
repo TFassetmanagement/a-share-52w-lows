@@ -289,7 +289,7 @@ def _kline_sina(code):
     return out
 
 
-def build_record(code, snap, kl):
+def build_record(code, snap, kl, reference_date=None):
     name = snap.get("name", "")
     price = kl["price"]
     prev_close = kl["prev_close"]
@@ -310,7 +310,8 @@ def build_record(code, snap, kl):
         if high3y and low3y and high3y > low3y
         else None
     )
-    trading = kl["last_date"] >= _today_str()
+    # 以全市场最新K线日期为基准：盘中/节假日日K尚未更新时，不能把所有股票判为停牌。
+    trading = kl["last_date"] >= (reference_date or kl["last_date"])
     new_low_today = trading and price <= low52 * 1.0001
     new_low_3y_today = trading and price <= low3y * 1.0001
     return {
@@ -381,6 +382,7 @@ def main():
     print("[3/5] 并发抓取腾讯日K(760日 ≈ 3年) ...", flush=True)
     t1 = time.time()
     records = []
+    kline_by_code = {}
     kline_failed = []
     with ThreadPoolExecutor(max_workers=CONCURRENCY) as ex:
         future_map = {
@@ -401,9 +403,13 @@ def main():
             if kl is None:
                 kline_failed.append(code)
                 continue
-            rec = build_record(code, snapshots[code], kl)
-            rec["sw_l1"] = sw_l1_map.get(code) or "未分类"
-            records.append(rec)
+            kline_by_code[code] = kl
+    reference_date = max((kl["last_date"] for kl in kline_by_code.values()), default="")
+    for code, kl in kline_by_code.items():
+        rec = build_record(code, snapshots[code], kl, reference_date)
+        rec["sw_l1"] = sw_l1_map.get(code) or "未分类"
+        records.append(rec)
+    print(f"      交易状态基准日: {reference_date}, 非交易/停牌: {sum(not r['trading'] for r in records)}只", flush=True)
     elapsed = time.time() - t1
     print(f"      K线完成 {len(records)} 只, 失败 {len(kline_failed)} 只, 耗时 {elapsed:.1f}s", flush=True)
 
@@ -428,7 +434,7 @@ def main():
         "meta": {
             "title": "A股 52周 / 3年新低监测看板",
             "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "trade_date": records[0]["last_date"] if records else "",
+            "trade_date": reference_date,
             "coverage": f"沪深A股 {total_snap} 只",
             "kline_ok": len(records),
             "kline_failed": len(kline_failed),
