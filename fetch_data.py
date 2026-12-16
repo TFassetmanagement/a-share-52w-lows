@@ -133,6 +133,21 @@ def _load_prev_industry():
     }
 
 
+def load_sw_l1_map():
+    """读取申万官方分类生成的本地映射，避免每日数百次板块请求。"""
+    map_path = os.path.join(DATA_DIR, "sw_l1_map.json")
+    try:
+        with open(map_path, encoding="utf-8") as f:
+            payload = json.load(f)
+        mapping = payload.get("mapping") or {}
+        if len(mapping) < 5000:
+            raise RuntimeError(f"申万一级行业映射数量异常: {len(mapping)}")
+        return mapping, payload.get("updated_date", "")
+    except Exception as exc:  # noqa: BLE001
+        print(f"      申万一级行业映射读取失败: {exc}", flush=True)
+        return {}, ""
+
+
 def fetch_snapshot_tencent(prev_industry=None):
     """腾讯沪深A股列表 → {code: {...}}  (东财快照不可用时的备用源)
     字段映射: zsz/ltsz 单位为亿元 → 转元; pe_ttm=市盈率TTM; pn=市净率
@@ -341,7 +356,7 @@ def _today_str():
 
 def main():
     os.makedirs(DATA_DIR, exist_ok=True)
-    print("[1/4] 拉取全市场快照 ...", flush=True)
+    print("[1/5] 拉取全市场快照 ...", flush=True)
     t0 = time.time()
     snap_src = "eastmoney"
     snapshots = {}
@@ -358,7 +373,12 @@ def main():
         raise RuntimeError(f"快照数量异常: {total_snap}(源={snap_src})")
     print(f"      快照 {total_snap} 只(源={snap_src}), 耗时 {time.time()-t0:.1f}s", flush=True)
 
-    print(f"[2/4] 并发抓取腾讯日K({KLINE_DAYS}日 ≈ 3年) ...", flush=True)
+    print("[2/5] 加载申万一级行业映射 ...", flush=True)
+    sw_l1_map, sw_map_date = load_sw_l1_map()
+    covered_sw = sum(1 for code in snapshots if code in sw_l1_map)
+    print(f"      一级行业覆盖 {covered_sw}/{total_snap} 只, 映射日期 {sw_map_date or '未知'}", flush=True)
+
+    print("[3/5] 并发抓取腾讯日K(760日 ≈ 3年) ...", flush=True)
     t1 = time.time()
     records = []
     kline_failed = []
@@ -382,11 +402,12 @@ def main():
                 kline_failed.append(code)
                 continue
             rec = build_record(code, snapshots[code], kl)
+            rec["sw_l1"] = sw_l1_map.get(code) or "未分类"
             records.append(rec)
     elapsed = time.time() - t1
     print(f"      K线完成 {len(records)} 只, 失败 {len(kline_failed)} 只, 耗时 {elapsed:.1f}s", flush=True)
 
-    print("[3/4] 计算52周 / 3年低点指标 ...", flush=True)
+    print("[4/5] 计算52周 / 3年低点指标 ...", flush=True)
     # 排序:距低点幅度升序,创新低优先
     records.sort(
         key=lambda r: (
@@ -414,6 +435,8 @@ def main():
             "kline_days": KLINE_DAYS,
             "week52_days": WEEK52_DAYS,
             "snapshot_source": snap_src,
+            "sw_l1_covered": covered_sw,
+            "sw_l1_map_date": sw_map_date,
         },
         "stats": {
             "total": total_snap,
@@ -431,7 +454,7 @@ def main():
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
     print(f"      已写入 {JSON_PATH} ({len(records)} 条)", flush=True)
 
-    print("[4/4] 构建 index.html ...", flush=True)
+    print("[5/5] 构建 index.html ...", flush=True)
     build_html(payload)
     print("      完成 ✓", flush=True)
 
